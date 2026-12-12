@@ -8,19 +8,23 @@ const overview=[0,106,166,237,304,432,548,670,780,35,879,362,1050,925,970]
 const sizes=[52,6,11,15,10,38,31,20,19,4,6,4,5,4,4]
 const glow=corona()
 const belt=Array.from({length:3900},()=>[Math.random()*PI*2,328+Math.random()*68,(Math.random()-.5)*23,Math.random()*1.5+.25])
-export function setup(view,art,system){
- const ctx=space.getContext('2d')
+export function setup(view,meshes,system){
+ const [sky,paths,models,space]=['sky','paths','models','space'].map(id=>document.getElementById(id))
+ const overlay=space.getContext('2d'),underlay=paths.getContext('2d')
  let w,h,scale,hits=[]
  function resize(){
   w=innerWidth;h=innerHeight
   const d=Math.min(devicePixelRatio,2)
-  for(const c of [sky,space]){
+  for(const c of [sky,paths,space]){
    c.width=w*d;c.height=h*d;c.getContext('2d').scale(d,d)
   }
+  models.width=w*d;models.height=h*d
   stars(sky.getContext('2d'),w,h)
  }
  resize();addEventListener('resize',resize)
  function draw(){
+  let ctx=underlay
+  overlay.clearRect(0,0,w,h)
   ctx.clearRect(0,0,w,h);hits=[]
   const {yaw,pitch,roll,zoom,real,focus,selected}=view
   const mobile=w<=800
@@ -64,15 +68,24 @@ export function setup(view,art,system){
    }
   }
   const points=coords.map((p,i)=>[...project(p),i]).sort((a,b)=>a[2]-b[2])
-  const labels=[]
+  const labels=[],items=[]
+  // Columns of the orthonormal world-to-view matrix, with positive Z toward the eye.
+  const camera=[[cos(yaw),sin(yaw),0],[-sin(yaw),cos(yaw),0],[0,0,1]].flatMap(([a,b,z])=>{
+   const up=b*sin(pitch)+z*cos(pitch)
+   return [a*cos(roll)+up*sin(roll),up*cos(roll)-a*sin(roll),z*sin(pitch)-b*cos(pitch)]
+  })
+  ctx=overlay
   for(const [x,y,z,i] of points){
    if(!visible(i))continue
    const r=real?bodies[i][2]*24/AU*f:sizes[i]*scale**.65*zoom**.65
    if(x<-3*r-70||y<-3*r-40||x>w+3*r+70||y>h+3*r+40)continue
-   if(i===0)ctx.drawImage(glow,x-r*4.5,y-r*4.5,r*9,r*9)
-   const rw=i===6?r*1800/768:r,rh=i===6?r*920/768:r
-   if(r>.15)ctx.drawImage(art[i],x-rw,y-rh,rw*2,rh*2)
-   if(i===selected||view.hover===i){
+   if(i===0)underlay.drawImage(glow,x-r*4.5,y-r*4.5,r*9,r*9)
+   const rh=i===6?r*1.65:r
+   if(r>.15){
+    const light=i?unit([0,1,2].map(k=>system.b[0][k]-system.b[i][k])):[0,0,1]
+    items.push({i,x,y,z:z*f,r,light})
+   }
+   if((i===selected||view.hover===i)&&r<75){
     ctx.strokeStyle='#c2abff';ctx.lineWidth=1.6;ctx.beginPath()
     ctx.arc(x,y,r+7,0,2*PI);ctx.stroke()
    }
@@ -80,7 +93,9 @@ export function setup(view,art,system){
    hits.push([x,y,Math.max(12,r+6),i])
    if(view.labels||i===selected)labels.push([x,y+(i===1&&y<cy?-1:1)*(Math.max(rh,4)+(i===selected?23:17)),i])
   }
+  meshes.render(items,camera,w,h,system.t)
   for(const [x,y,i] of labels){
+   if(items.some(p=>p.i!==i&&hypot(x-p.x,y-p.y)<p.r+12))continue
    const active=i===selected
    ctx.font=(active?'600 ':'500 ')+(mobile?11:14)+'px Segoe UI, sans-serif'
    ctx.textAlign='center';ctx.textBaseline='middle'
@@ -93,6 +108,9 @@ export function setup(view,art,system){
   }
  }
  return {draw,hit:(x,y)=>hits.findLast(([a,b,r,i,label])=>label?Math.abs(x-a)<r&&Math.abs(y-b)<13:hypot(x-a,y-b)<r)?.[3]??-1,
- closeZoom:i=>view.real?Math.min(innerWidth*.16,innerHeight*.19)*AU/(24*bodies[i][2]*scale):3}
+ closeZoom:i=>{
+  const radius=Math.min(innerWidth*.19,innerHeight*.22)/(i===6?1.85:1)
+  return view.real?radius*AU/(24*bodies[i][2]*scale):(radius/sizes[i])**(1/.65)/scale
+ }}
 }
 

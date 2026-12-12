@@ -1,57 +1,7 @@
-import {bodies} from './catalog.mjs'
-const tau=2*Math.PI
 function canvas(w,h=w){
  const el=document.createElement('canvas')
  el.width=w;el.height=h
  return el.getContext('2d')
-}
-async function pixels(name){
- const img=new Image()
- img.src='assets/'+name+'.jpg'
- await img.decode()
- const c=canvas(2048,1024)
- c.drawImage(img,0,0,2048,1024)
- return c.getImageData(0,0,2048,1024).data
-}
-// Orthographic ray/sphere intersection, equirectangular sampling and limb light.
-export async function makeArt(){
- const clouds=await pixels('clouds')
- const textures=new Map()
- return Promise.all(bodies.map(async ([name,key],i)=>{
-  if(!textures.has(key))textures.set(key,pixels('2k_'+key))
-  const src=await textures.get(key)
-  const n=768, c=canvas(n), im=c.createImageData(n,n)
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-   const u=(x+.5)*2/n-1,v=(y+.5)*2/n-1,z=Math.sqrt(1-u*u-v*v)
-   if(!(z>=0))continue
-   const lon=Math.atan2(u,z),lat=Math.asin(v)
-   const a=4*((Math.floor(1024+lon*2048/tau+(i===3?150:0))&2047)+Math.floor(512+lat*2048/tau)*2048)
-   const light=i===0?1.32+.15*z:.085+1.26*Math.pow(Math.max(0,.64*z-.67*u-.38*v),.64)
-   const air=(1-z)**3
-   const cloud=i===3?clouds[a]/290:0
-   const b=4*(y*n+x)
-   for(let j=0;j<3;j++){
-    let color=src[a+j]
-    if(i===3)color=(color*[.87,1.19,1.55][j]+[0,10,26][j])*(1-cloud)+255*cloud
-    if(i===0)color=color*[1.45,.94,.46][j]
-    if(i>=10)color*=[1.35,1.12,1][j]
-    im.data[b+j]=color*light+air*(i===3?[45,116,230][j]:26)
-   }
-   im.data[b+3]=255
-  }
-  c.putImageData(im,0,0)
-  if(i!==6)return c.canvas
-  const rings=canvas(1800,920)
-  rings.translate(900,460);rings.rotate(-.27)
-  for(let half=0;half<2;half++){
-   if(half)rings.drawImage(c.canvas,-384,-384)
-   for(let r=430;r<864;r++){
-    rings.strokeStyle='rgba(232,211,172,'+((r>748&&r<770?.05:r<520?.14:.47)+.10*Math.sin(r*2)+.09*Math.sin(r*.23))+')'
-    rings.lineWidth=2;rings.beginPath();rings.ellipse(0,0,r,r*.27,0,half?0:Math.PI,half?Math.PI:tau);rings.stroke()
-   }
-  }
-  return rings.canvas
- }))
 }
 export function stars(ctx,w,h){
  let seed=127

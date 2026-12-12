@@ -1,7 +1,7 @@
 import {System,epoch,limit,AU} from './gravity.mjs'
 import {bodies} from './catalog.mjs'
 import {setup} from './scene.mjs'
-import {makeArt} from './art.mjs'
+import {makeMeshes} from './meshes.mjs'
 const $=id=>document.getElementById(id)
 const paths={
  settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
@@ -19,18 +19,16 @@ function icon(name,size=20){
  return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="'+(['back','forward','play','pause'].includes(name)?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>'
 }
 for(const key in paths)if($(key))$(key).innerHTML=icon(key)
-const [seed,art]=await Promise.all([fetch('./initial.json').then(r=>r.json()),makeArt()])
+const [seed,meshes]=await Promise.all([fetch('./initial.json').then(r=>r.json()),makeMeshes($('models')).catch(error=>{
+ $('card').textContent=error.message
+ throw error
+})])
 const system=new System(seed)
 const initial={yaw:.22,pitch:.49,roll:-.2,zoom:1,focus:0,x:0,y:0}
 const view={...initial,selected:3,hover:-1,real:false,labels:true,orbits:true,belt:true,dwarfs:false}
-const scene=setup(view,art,system)
+const scene=setup(view,meshes,system)
 const article=document.querySelector('article'),modal=$('modal'),card=$('card'),space=$('space')
-const thumbs=art.map((a,i)=>{
- const c=document.createElement('canvas');c.width=480;c.height=480
- const h=480*a.height/a.width
- c.getContext('2d').drawImage(a,0,(480-h)/2,480,h)
- return '<img alt="'+bodies[i][0]+'" src="'+c.toDataURL('image/webp',.94)+'">'
-})
+const {thumbs}=meshes
 const fmt=x=>x.toLocaleString('ru-RU',{maximumFractionDigits:2})
 function stats(i,more=false){
  const [,,r,a,p]=bodies[i],v=system.b[i],c=system.b[i===9?3:0]
@@ -65,10 +63,17 @@ function select(i){
 }
 function choose(i){
  select(i)
- if(view.real||view.focus||i>=7)focusOn(i)
+ focusOn(i)
  if(innerHeight<=550)details(i)
 }
-function focusOn(i){Object.assign(view,{focus:i,x:0,y:0,zoom:scene.closeZoom(i)})}
+function focusOn(i){
+ Object.assign(view,{focus:i,x:0,y:0,zoom:scene.closeZoom(i)})
+ if(i){
+  const v=system.b[i],sun=system.b[0]
+  view.yaw=-.85-Math.atan2(sun[1]-v[1],sun[0]-v[0])
+  view.pitch=.34
+ }
+}
 function openPanel(title,html){
  article.innerHTML='<h2>'+title+'</h2>'+html
  if(!modal.open)modal.showModal()
@@ -86,7 +91,7 @@ $('atlas').onclick=()=>{
  openPanel('Атлас объектов','<div class="grid">'+bodies.map(([name],i)=>'<button>'+thumbs[i]+name+'</button>').join('')+'</div>')
  article.querySelectorAll('button').forEach((el,i)=>el.onclick=()=>details(i))
 }
-$('about').onclick=()=>openPanel('О модели','<p>Потяните сцену для поворота, используйте колесо или два пальца для масштаба. Правая кнопка мыши сдвигает вид. Пробел ставит время на паузу.</p><p>Движок вычисляет взаимное притяжение 15 тел по закону Ньютона. Метод Верле, шаг до 30 минут. Начальные условия на 1 января 2026 года по шкале TDB. Доступны 2026–2030 годы.</p><p>В сравнении с JPL Horizons каждые 10 суток максимальные ошибки векторов положения и скорости меньше 0,45%. Для Луны отсчёт от Земли, для остальных тел от Солнца. Гиганты и Плутон представлены центрами масс их систем.</p><p>В обзоре размеры увеличены, у каждой орбиты свой масштаб. В настройках доступен единый физический масштаб. Орбиты — мгновенные кеплеровы эллипсы. Пояс астероидов, освещение, кольца и текстуры схематичны. Вращение вокруг оси не моделируется.</p><p><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank">NASA JPL Horizons</a> · <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank">Радиусы JPL</a> · Текстуры <a href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>')
+$('about').onclick=()=>openPanel('О модели','<p>Потяните сцену для поворота, используйте колесо или два пальца для масштаба. Правая кнопка мыши сдвигает вид. Пробел ставит время на паузу.</p><p>Движок вычисляет взаимное притяжение 15 тел по закону Ньютона. Метод Верле, шаг до 30 минут. Начальные условия на 1 января 2026 года по шкале TDB. Доступны 2026–2030 годы.</p><p>В сравнении с JPL Horizons каждые 10 суток максимальные ошибки векторов положения и скорости меньше 0,45%. Для Луны отсчёт от Земли, для остальных тел от Солнца. Гиганты и Плутон представлены центрами масс их систем.</p><p>В обзоре размеры увеличены, у каждой орбиты свой масштаб. В настройках доступен единый физический масштаб. Орбиты — мгновенные кеплеровы эллипсы. Сферы WebGL вращаются вокруг оси и освещаются со стороны Солнца. Начальные долготы, ориентации осей и яркость условны. Пояс астероидов схематичен.</p><p><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank">NASA JPL Horizons</a> · <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank">Радиусы JPL</a> · Текстуры <a href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>')
 $('settings').onclick=$('layers').onclick=()=>{
  openPanel('Настройки сцены',Object.entries({real:'Физический масштаб 1:1',orbits:'Орбиты',labels:'Названия',belt:'Пояс астероидов',dwarfs:'Карликовые планеты'}).map(([k,v])=>'<label>'+v+'<input type="checkbox" id="'+k+'" '+(view[k]?'checked':'')+'></label>').join('')+'<p>В физическом масштабе радиусы и расстояния соразмерны. Чтобы рассмотреть планету, выберите её в атласе. Условный пояс доступен только в обзоре.</p><button class="cta">Готово</button>')
  $('belt').disabled=view.real
@@ -100,7 +105,7 @@ $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():docum
 function reset(){Object.assign(view,initial);if(view.real)view.zoom=.65}
 $('reset').onclick=reset
 $('home').onclick=()=>{reset();select(3)}
-function zoom(m){view.zoom=Math.min(view.real?5e6:18,Math.max(.15,view.zoom*m))}
+function zoom(m){view.zoom=Math.min(view.real?5e6:3000,Math.max(.15,view.zoom*m))}
 $('plus').onclick=()=>zoom(1.38)
 $('minus').onclick=()=>zoom(1/1.38)
 space.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015))}
@@ -124,7 +129,7 @@ space.onpointercancel=e=>pointers.delete(e.pointerId)
 space.onpointerup=e=>{
  pointers.delete(e.pointerId)
  const i=scene.hit(e.x,e.y)
- if(!drag&&i>=0)choose(i)
+ if(!drag&&i>=0&&e.button===0)choose(i)
 }
 let running=false,rate=.25,previous=performance.now()
 function play(on){
