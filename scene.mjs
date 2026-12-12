@@ -74,7 +74,7 @@ export function setup(view,meshes,system,drawSky){
    const up=b*sin(pitch)+z*cos(pitch)
    return [a*cos(roll)+up*sin(roll),up*cos(roll)-a*sin(roll),z*sin(pitch)-b*cos(pitch)]
   })
-  drawSky(camera,w,h)
+  drawSky(camera,w,h,view.x,view.y)
   ctx=overlay
   const [sx,sy,sz]=points.find(p=>p[3]===0)
   const sunRadius=sizes[0]*f**.65
@@ -126,4 +126,3 @@ export function setup(view,meshes,system,drawSky){
   return view.real?radius*AU/(24*bodies[i][2]*scale):(radius/sizes[i])**(1/.65)/scale
  }}
 }
-

@@ -1,8 +1,8 @@
 import {System,epoch,limit,AU} from './gravity.mjs'
 import {bodies} from './catalog.mjs'
-import {setup} from './scene.mjs?v=solar3'
-import {makeSky} from './stars.mjs?v=solar3'
-import {makeMeshes} from './meshes.mjs?v=solar3'
+import {setup} from './scene.mjs?v=solar4'
+import {makeSky} from './stars.mjs?v=solar4'
+import {makeMeshes} from './meshes.mjs?v=solar4'
 const $=id=>document.getElementById(id)
 const paths={
  settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
@@ -181,5 +181,3 @@ function frame(now){
  requestAnimationFrame(frame)
 }
 seek(235);select(3);speed(1);play(!matchMedia('(prefers-reduced-motion: reduce)').matches);frame(performance.now())
-
-
