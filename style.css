@@ -66,3 +66,11 @@ dialog{padding:23px 16px}
 }
 @media(max-height:550px){aside{display:none}#tools{top:45%}}
 .hero img{padding:14px 0 4px} @media(max-width:800px){.hero img{padding:0}}
+.satlink{color:var(--accent);width:100%;margin:4px 0 10px;justify-content:space-between;border-top:var(--line);border-radius:0;font-size:14px}
+.satfilters{display:flex;gap:8px;margin-bottom:12px}
+.satfilters>*{min-width:0;width:50%}
+#matches{max-height:52dvh;overflow:auto;scrollbar-width:thin;margin-top:8px}
+#matches button{text-align:left;justify-content:space-between;padding:10px 12px;border-bottom:var(--line)}
+#matches small{display:block;color:#a6a8c1;margin-top:3px}
+@media(max-width:800px){aside .satlink{width:calc(100% - 77px);min-height:26px;margin:1px 0 5px}nav button{font-size:11px;padding:0 4px}aside h1{font-size:18px}}
+@media(max-width:370px){strong{font-size:0;gap:0}}

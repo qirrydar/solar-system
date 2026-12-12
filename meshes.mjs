@@ -9,13 +9,19 @@ uniform mat3 camera, model;
 uniform vec3 center, scale;
 uniform highp sampler2D lola;
 uniform highp int body;
+uniform vec2 satellite;
 out vec2 tex;
 out vec3 world, normalView;
 void main(){
  float radius=1.;
  if(body==9)radius+=(textureLod(lola,uv,3.).r*20.4-10.)/1737.4;
  if(body==16)radius=1.006;
- world=model*point*radius;
+ if(satellite.y>0.){
+  float seed=satellite.x;
+  vec3 shape=vec3(1.09,.94,.84);
+  radius*=1.+satellite.y*(.052*sin(point.x*5.+seed)*cos(point.z*7.)+.035*sin(8.*point.y+seed));
+  world=model*(point*mix(vec3(1.),shape,satellite.y))*radius;
+ }else world=model*point*radius;
  normalView=camera*world;
  gl_Position=vec4(center+normalView*scale,1.);
  tex=uv;
@@ -29,6 +35,7 @@ uniform mat3 camera,model;
 uniform float wind;
 uniform vec3 light;
 uniform highp int body;
+uniform vec2 satellite;
 out vec4 color;
 float hash(vec3 p){
  p=fract(p*.1031);p+=dot(p,p.yzx+33.33);
@@ -107,7 +114,17 @@ void main(){
   bump=normalize(n+strength*(north*dy-east*dx));
   if(body==4)air=vec3(.42,.2,.11);
  }
- if(body>=10)base*=vec3(1.35,1.12,1.);
+ if(satellite.x>0.){
+  float id=satellite.x;
+  vec3 p=normalize(transpose(model)*world);
+  float q=noise3(p*5.+id)+.36*noise3(p*21.);
+  float grain=noise3(p*100.);
+  base=vec3(dot(base,vec3(.32,.54,.14)))*mix(vec3(.89,.88,.86),vec3(1.26,1.09,.91),fract(id*.357))*(.74+.4*q);
+  if(id==501.)base=mix(vec3(.61,.26,.08),vec3(1.15,.94,.54),smoothstep(.2,1.1,q))*(.82+.28*grain);
+  if(id==502.)base=vec3(1.,.91,.73)*(.85+.16*grain)-vec3(.21,.32,.4)*(1.-smoothstep(.0,.032,abs(q-.6)));
+  if(id==606.){base=vec3(.96,.63,.24)*(.87+.09*q);air=vec3(.61,.59,.65);bump=n;}
+  if(id==602.||id==605.||id==601.||id==801.)base=base*.63+vec3(.42,.46,.49);
+ }else if(body>=10)base*=vec3(1.35,1.12,1.);
  float diffuse=.085+1.12*pow(max(dot(bump,light),0.),.64)*smoothstep(-.09,.075,day);
  vec3 atmosphere=air*(pow(rim,3.)+.085*rim)*(.14+smoothstep(-.25,.48,day));
  color=vec4((base*diffuse+spec)*shadow+atmosphere,1.);
@@ -146,8 +163,8 @@ export async function makeMeshes(canvas){
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program)
- const loc=Object.fromEntries(['camera','model','center','scale','light','body','surface','clouds','water','terrain','lola','wind'].map(k=>[k,gl.getUniformLocation(program,k)]))
- const sphere=geometry(gl,false,256),small=geometry(gl,false,48),ring=geometry(gl,true,256)
+ const loc=Object.fromEntries(['satellite','camera','model','center','scale','light','body','surface','clouds','water','terrain','lola','wind'].map(k=>[k,gl.getUniformLocation(program,k)]))
+ const tiny=geometry(gl,false,12),sphere=geometry(gl,false,256),small=geometry(gl,false,48),ring=geometry(gl,true,256)
  const textures={}
  const maps=bodies.map(b=>['moon','mars','earth_daymap'].includes(b[1])?b[1]+'.webp':'2k_'+b[1]+'.jpg')
  maps.push('2k_saturn_ring_alpha.png','clouds.jpg','normal.png','specular.png','lola.png')
@@ -176,11 +193,17 @@ export async function makeMeshes(canvas){
   gl.uniformMatrix3fv(loc.camera,false,camera)
   const far=Math.max(1,...items.map(o=>Math.abs(o.z)+3*o.r))
   gl.uniform1f(loc.wind,(days*.013)%1)
-  function draw({i,x,y,z,r,light},id=i){
-   const angle=days/periods[i]*Math.PI*2+(i===3?-2.52:.55)
+  function draw({i,x,y,z,r,light,satellite},id=i){
+   gl.uniform2f(loc.satellite,satellite?(satellite.id||2009):0,satellite&&!(satellite.r>180)?1:0)
+   const angle=days/(satellite?.P||periods[i])*Math.PI*2+(i===3?-2.52:.55)
    const c=Math.cos(angle),s=Math.sin(angle),a=tilt[i]*Math.PI/180
    const b=Math.cos(a),d=Math.sin(a)
-   gl.uniformMatrix3fv(loc.model,false,[c,b*s,d*s,-s,b*c,d*c,0,-d,b])
+   if(i===6){
+    // J2000 Saturn pole in ecliptic coordinates, also used by the rings.
+    const z=[.08548,.46244,.88252],h=Math.hypot(z[0],z[1])
+    const x=[-z[1]/h,z[0]/h,0],y=[-z[2]*x[1],z[2]*x[0],h]
+    gl.uniformMatrix3fv(loc.model,false,[...x.map((v,k)=>v*c+y[k]*s),...y.map((v,k)=>v*c-x[k]*s),...z])
+   }else gl.uniformMatrix3fv(loc.model,false,[c,b*s,d*s,-s,b*c,d*c,0,-d,b])
    gl.uniform3f(loc.center,2*x/w-1,1-2*y/h,-z/far)
    gl.uniform3f(loc.scale,2*r/w,2*r/h,-r/far)
    gl.uniform3fv(loc.light,light)
@@ -188,6 +211,7 @@ export async function makeMeshes(canvas){
    gl.uniform1i(loc.body,id)
    gl.bindTexture(gl.TEXTURE_2D,textures[maps[id]])
    if(id===15)ring()
+   else if(r<5)tiny()
    else if(r<42)small()
    else sphere()
   }
@@ -205,5 +229,12 @@ export async function makeMeshes(canvas){
   render([{i,x:210,y:210,z:0,r:i===6?88:208,light:[-.65,-.67,.36]}],[1,0,0,0,0,-1,0,1,0],420,420,0)
   return '<img alt="'+name+'" src="'+canvas.toDataURL('image/webp',.94)+'">'
  })
- return {render,thumbs}
+ function portrait(satellite){
+  const c=document.createElement('canvas');c.width=c.height=320
+  const w=canvas.width,h=canvas.height,r=Math.min(w,h,340)*.44
+  render([{i:12,satellite,x:w/2,y:h/2,z:0,r,light:[-.65,-.67,.36]}],[1,0,0,0,0,-1,0,1,0],w,h,0)
+  c.getContext('2d').drawImage(canvas,w/2-r*1.14,h/2-r*1.14,r*2.28,r*2.28,0,0,320,320)
+  return '<img alt="'+satellite.title+'" src="'+c.toDataURL('image/webp',.9)+'">'
+ }
+ return {render,thumbs,portrait}
 }

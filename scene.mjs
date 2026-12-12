@@ -1,3 +1,5 @@
+import {drawSystem,localZoom} from './systems.mjs'
+import {groups,host} from './moons.mjs'
 import {bodies} from './catalog.mjs'
 import {AU,mu} from './gravity.mjs'
 import {corona} from './art.mjs?v=solar3'
@@ -34,8 +36,17 @@ export function setup(view,meshes,system,drawSky){
   const factor=i=>real?24/AU:i?overview[i]/(bodies[i][3]*AU):0
   const coords=pos.map((v,i)=>v.slice(0,3).map(x=>x*factor(i)))
   for(let k=0;k<3;k++)coords[9][k]+=coords[3][k]
-  const [ox,oy,oz]=coords[focus]
+  const [ox,oy,oz]=coords[host(focus)===3?focus:host(focus)]
   const cx=w*(mobile||selected<0?.5:.596)+view.x,cy=h*(mobile&&selected>=0?.405:.515)+view.y
+  const camera=[[cos(yaw),sin(yaw),0],[-sin(yaw),cos(yaw),0],[0,0,1]].flatMap(([a,b,z])=>{
+   const up=b*sin(pitch)+z*cos(pitch)
+   return [a*cos(roll)+up*sin(roll),up*cos(roll)-a*sin(roll),z*sin(pitch)-b*cos(pitch)]
+  })
+  drawSky(camera,w,h,view.x,view.y)
+  if(host(focus)>=3&&focus!==9&&groups[host(focus)]?.length){
+   drawSystem({view,system,w,h,cx,cy,camera,underlay,overlay,meshes,hits})
+   return
+  }
   function project([x,y,z]){
    x-=ox;y-=oy;z-=oz
    const a=x*cos(yaw)-y*sin(yaw),b=x*sin(yaw)+y*cos(yaw)
@@ -69,12 +80,6 @@ export function setup(view,meshes,system,drawSky){
   }
   const points=coords.map((p,i)=>[...project(p),i]).sort((a,b)=>a[2]-b[2])
   const labels=[],items=[]
-  // Columns of the orthonormal world-to-view matrix, with positive Z toward the eye.
-  const camera=[[cos(yaw),sin(yaw),0],[-sin(yaw),cos(yaw),0],[0,0,1]].flatMap(([a,b,z])=>{
-   const up=b*sin(pitch)+z*cos(pitch)
-   return [a*cos(roll)+up*sin(roll),up*cos(roll)-a*sin(roll),z*sin(pitch)-b*cos(pitch)]
-  })
-  drawSky(camera,w,h,view.x,view.y)
   ctx=overlay
   const [sx,sy,sz]=points.find(p=>p[3]===0)
   const sunRadius=sizes[0]*f**.65
@@ -122,6 +127,7 @@ export function setup(view,meshes,system,drawSky){
  }
  return {draw,hit:(x,y)=>hits.findLast(([a,b,r,i,label])=>label?Math.abs(x-a)<r&&Math.abs(y-b)<13:hypot(x-a,y-b)<r)?.[3]??-1,
  closeZoom:i=>{
+  if(host(i)>=3&&i!==9&&groups[host(i)]?.length)return localZoom(i,view.real)
   const radius=Math.min(innerWidth*.19,innerHeight*.22)/(i===6?1.85:1)
   return view.real?radius*AU/(24*bodies[i][2]*scale):(radius/sizes[i])**(1/.65)/scale
  }}
