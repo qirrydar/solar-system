@@ -1,6 +1,6 @@
 import {bodies} from './catalog.mjs'
 import {AU,mu} from './gravity.mjs'
-import {stars,corona} from './art.mjs'
+import {corona} from './art.mjs'
 const {cos,sin,hypot,PI}=Math
 const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a]
 const unit=v=>v.map(x=>x/hypot(...v))
@@ -8,18 +8,18 @@ const overview=[0,106,166,237,304,432,548,670,780,35,879,362,1050,925,970]
 const sizes=[52,6,11,15,10,38,31,20,19,4,6,4,5,4,4]
 const glow=corona()
 const belt=Array.from({length:3900},()=>[Math.random()*PI*2,328+Math.random()*68,(Math.random()-.5)*23,Math.random()*1.5+.25])
-export function setup(view,meshes,system){
- const [sky,paths,models,space]=['sky','paths','models','space'].map(id=>document.getElementById(id))
+export function setup(view,meshes,system,drawSky){
+ const [paths,models,space]=['paths','models','space'].map(id=>document.getElementById(id))
  const overlay=space.getContext('2d'),underlay=paths.getContext('2d')
  let w,h,scale,hits=[]
  function resize(){
   w=innerWidth;h=innerHeight
   const d=Math.min(devicePixelRatio,2)
-  for(const c of [sky,paths,space]){
+  for(const c of [paths,space]){
    c.width=w*d;c.height=h*d;c.getContext('2d').scale(d,d)
   }
   models.width=w*d;models.height=h*d
-  stars(sky.getContext('2d'),w,h)
+
  }
  resize();addEventListener('resize',resize)
  function draw(){
@@ -74,6 +74,7 @@ export function setup(view,meshes,system){
    const up=b*sin(pitch)+z*cos(pitch)
    return [a*cos(roll)+up*sin(roll),up*cos(roll)-a*sin(roll),z*sin(pitch)-b*cos(pitch)]
   })
+  drawSky(camera,w,h)
   ctx=overlay
   for(const [x,y,z,i] of points){
    if(!visible(i))continue

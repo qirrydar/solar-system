@@ -7,10 +7,15 @@ layout(location=0) in vec3 point;
 layout(location=1) in vec2 uv;
 uniform mat3 camera, model;
 uniform vec3 center, scale;
+uniform highp sampler2D lola;
+uniform highp int body;
 out vec2 tex;
 out vec3 world, normalView;
 void main(){
- world=model*point;
+ float radius=1.;
+ if(body==9)radius+=(textureLod(lola,uv,3.).r*20.4-10.)/1737.4;
+ if(body==16)radius=1.006;
+ world=model*point*radius;
  normalView=camera*world;
  gl_Position=vec4(center+normalView*scale,1.);
  tex=uv;
@@ -19,9 +24,11 @@ const fragment=`#version 300 es
 precision highp float;
 in vec2 tex;
 in vec3 world,normalView;
-uniform sampler2D surface,clouds;
+uniform highp sampler2D surface,clouds,terrain,water,lola;
+uniform mat3 camera,model;
+uniform float wind;
 uniform vec3 light;
-uniform int body;
+uniform highp int body;
 out vec4 color;
 void main(){
  vec4 sampleColor=texture(surface,tex);
@@ -37,17 +44,50 @@ void main(){
   return;
  }
  vec3 n=normalize(world);
+ vec3 eye=transpose(camera)*vec3(0.,0.,1.);
  float day=dot(n,light);
- float diffuse=.13+1.16*pow(max(day,0.),.55);
- float rim=pow(1.-clamp(normalize(normalView).z,0.,1.),3.);
- vec3 air=vec3(.055);
+ float rim=1.-clamp(dot(n,eye),0.,1.);
+ vec2 weather=tex+vec2(wind,0.);
+ if(body==16){
+  float cover=texture(clouds,weather).r;
+  vec3 shade=mix(vec3(.026,.05,.105),vec3(1.),smoothstep(-.08,.55,day));
+  color=vec4(shade,cover*.93);
+  return;
+ }
+ float lon=(tex.x-.5)*6.2831853;
+ vec3 east=model*vec3(-sin(lon),cos(lon),0.);
+ vec3 north=normalize(cross(n,east));
+ vec3 bump=n;
+ vec3 air=vec3(.035);
+ vec3 spec=vec3(0.);
+ float shadow=1.;
  if(body==3){
-  base=base*vec3(.88,1.14,1.5)+vec3(0.,.04,.105);
-  base=mix(base,vec3(1.),texture(clouds,tex).r*.86);
-  air=vec3(.2,.52,1.);
+  float ocean=texture(water,tex).r;
+  vec2 slope=(texture(terrain,tex).rg-vec2(128./255.))*7.;
+  bump=normalize(n+(east*slope.x+north*slope.y)*(1.-ocean));
+  base=mix(base*vec3(1.,1.16,1.08),base*vec3(.62,.95,1.45)+vec3(.006,.025,.065),ocean);
+  vec2 shift=vec2(dot(light,east),-dot(light,north))*.0028/max(.28,day);
+  shadow=1.-.48*texture(clouds,weather+shift).r;
+  float shine=max(dot(n,normalize(light+eye)),0.);
+  spec=vec3(1.,.89,.7)*ocean*smoothstep(.0,.25,day)*(.54*pow(shine,95.)+.11*pow(shine,16.));
+  air=vec3(.16,.54,1.1);
+ }else if(body==9){
+  vec2 t=1./vec2(textureSize(lola,0));
+  float dx=texture(lola,tex+vec2(t.x,0.)).r-texture(lola,tex-vec2(t.x,0.)).r;
+  float dy=texture(lola,tex+vec2(0.,t.y)).r-texture(lola,tex-vec2(0.,t.y)).r;
+  bump=normalize(n+7.*(dy*north-dx*east));
+ }else if(body==1||body==4||body>=10||body==5||body==2){
+  vec2 t=1./vec2(textureSize(surface,0));
+  float dx=texture(surface,tex+vec2(t.x,0.)).r-texture(surface,tex-vec2(t.x,0.)).r;
+  float dy=texture(surface,tex+vec2(0.,t.y)).r-texture(surface,tex-vec2(0.,t.y)).r;
+  float strength=body==5||body==2?.38:1.55;
+  bump=normalize(n+strength*(north*dy-east*dx));
+  if(body==4)air=vec3(.42,.2,.11);
  }
  if(body>=10)base*=vec3(1.35,1.12,1.);
- color=vec4(base*diffuse+air*rim*(.28+smoothstep(-.25,.5,day)),1.);
+ float diffuse=.085+1.12*pow(max(dot(bump,light),0.),.64)*smoothstep(-.09,.075,day);
+ vec3 atmosphere=air*(pow(rim,3.)+.085*rim)*(.14+smoothstep(-.25,.48,day));
+ color=vec4((base*diffuse+spec)*shadow+atmosphere,1.);
 }`
 
 function geometry(gl,ring,segments){
@@ -83,11 +123,11 @@ export async function makeMeshes(canvas){
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program)
- const loc=Object.fromEntries(['camera','model','center','scale','light','body','surface','clouds'].map(k=>[k,gl.getUniformLocation(program,k)]))
+ const loc=Object.fromEntries(['camera','model','center','scale','light','body','surface','clouds','water','terrain','lola','wind'].map(k=>[k,gl.getUniformLocation(program,k)]))
  const sphere=geometry(gl,false,256),small=geometry(gl,false,48),ring=geometry(gl,true,256)
  const textures={}
- const maps=bodies.map(b=>'2k_'+b[1]+'.jpg')
- maps.push('2k_saturn_ring_alpha.png','clouds.jpg')
+ const maps=bodies.map(b=>['moon','mars','earth_daymap'].includes(b[1])?b[1]+'.webp':'2k_'+b[1]+'.jpg')
+ maps.push('2k_saturn_ring_alpha.png','clouds.jpg','normal.png','specular.png','lola.png')
  await Promise.all([...new Set(maps)].map(async key=>{
   const img=new Image()
   img.src='assets/'+key
@@ -99,8 +139,11 @@ export async function makeMeshes(canvas){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   gl.generateMipmap(gl.TEXTURE_2D)
  }))
- gl.uniform1i(loc.clouds,1);gl.activeTexture(gl.TEXTURE1)
- gl.bindTexture(gl.TEXTURE_2D,textures['clouds.jpg'])
+ for(const [j,key] of ['clouds','terrain','water','lola'].entries()){
+  gl.uniform1i(loc[key],j+1)
+  gl.activeTexture(gl.TEXTURE1+j)
+  gl.bindTexture(gl.TEXTURE_2D,textures[maps[16+j]])
+ }
  gl.activeTexture(gl.TEXTURE0);gl.uniform1i(loc.surface,0)
  gl.enable(gl.DEPTH_TEST)
  gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
@@ -109,7 +152,8 @@ export async function makeMeshes(canvas){
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.uniformMatrix3fv(loc.camera,false,camera)
   const far=Math.max(1,...items.map(o=>Math.abs(o.z)+3*o.r))
-  function draw({i,x,y,z,r,light},rings=false){
+  gl.uniform1f(loc.wind,(days*.013)%1)
+  function draw({i,x,y,z,r,light},id=i){
    const angle=days/periods[i]*Math.PI*2+(i===3?-2.52:.55)
    const c=Math.cos(angle),s=Math.sin(angle),a=tilt[i]*Math.PI/180
    const b=Math.cos(a),d=Math.sin(a)
@@ -117,16 +161,19 @@ export async function makeMeshes(canvas){
    gl.uniform3f(loc.center,2*x/w-1,1-2*y/h,-z/far)
    gl.uniform3f(loc.scale,2*r/w,2*r/h,-r/far)
    gl.uniform3fv(loc.light,light)
-   const id=rings?15:i
+
    gl.uniform1i(loc.body,id)
    gl.bindTexture(gl.TEXTURE_2D,textures[maps[id]])
-   if(rings)ring()
+   if(id===15)ring()
    else if(r<42)small()
    else sphere()
   }
   for(const item of items)draw(item)
   gl.enable(gl.BLEND)
-  for(const item of items)if(item.i===6)draw(item,true)
+  for(const item of items)if(item.i===6)draw(item,15)
+  gl.enable(gl.CULL_FACE)
+  for(const item of items)if(item.i===3)draw(item,16)
+  gl.disable(gl.CULL_FACE)
   gl.disable(gl.BLEND)
  }
  // Only the atlas uses stills. Render its thumbnails from the same geometry.
@@ -137,3 +184,4 @@ export async function makeMeshes(canvas){
  })
  return {render,thumbs}
 }
+

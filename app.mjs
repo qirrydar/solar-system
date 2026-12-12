@@ -1,6 +1,7 @@
 import {System,epoch,limit,AU} from './gravity.mjs'
 import {bodies} from './catalog.mjs'
 import {setup} from './scene.mjs'
+import {makeSky} from './stars.mjs'
 import {makeMeshes} from './meshes.mjs'
 const $=id=>document.getElementById(id)
 const paths={
@@ -19,14 +20,14 @@ function icon(name,size=20){
  return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="'+(['back','forward','play','pause'].includes(name)?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>'
 }
 for(const key in paths)if($(key))$(key).innerHTML=icon(key)
-const [seed,meshes]=await Promise.all([fetch('./initial.json').then(r=>r.json()),makeMeshes($('models')).catch(error=>{
+const [drawSky,seed,meshes]=await Promise.all([makeSky($('sky')),fetch('./initial.json').then(r=>r.json()),makeMeshes($('models')).catch(error=>{
  $('card').textContent=error.message
  throw error
 })])
 const system=new System(seed)
 const initial={yaw:.22,pitch:.49,roll:-.2,zoom:1,focus:0,x:0,y:0}
 const view={...initial,selected:3,hover:-1,real:false,labels:true,orbits:true,belt:true,dwarfs:false}
-const scene=setup(view,meshes,system)
+const scene=setup(view,meshes,system,drawSky)
 const article=document.querySelector('article'),modal=$('modal'),card=$('card'),space=$('space')
 const {thumbs}=meshes
 const fmt=x=>x.toLocaleString('ru-RU',{maximumFractionDigits:2})
@@ -91,7 +92,7 @@ $('atlas').onclick=()=>{
  openPanel('Атлас объектов','<div class="grid">'+bodies.map(([name],i)=>'<button>'+thumbs[i]+name+'</button>').join('')+'</div>')
  article.querySelectorAll('button').forEach((el,i)=>el.onclick=()=>details(i))
 }
-$('about').onclick=()=>openPanel('О модели','<p>Потяните сцену для поворота, используйте колесо или два пальца для масштаба. Правая кнопка мыши сдвигает вид. Пробел ставит время на паузу.</p><p>Движок вычисляет взаимное притяжение 15 тел по закону Ньютона. Метод Верле, шаг до 30 минут. Начальные условия на 1 января 2026 года по шкале TDB. Доступны 2026–2030 годы.</p><p>В сравнении с JPL Horizons каждые 10 суток максимальные ошибки векторов положения и скорости меньше 0,45%. Для Луны отсчёт от Земли, для остальных тел от Солнца. Гиганты и Плутон представлены центрами масс их систем.</p><p>В обзоре размеры увеличены, у каждой орбиты свой масштаб. В настройках доступен единый физический масштаб. Орбиты — мгновенные кеплеровы эллипсы. Сферы WebGL вращаются вокруг оси и освещаются со стороны Солнца. Начальные долготы, ориентации осей и яркость условны. Пояс астероидов схематичен.</p><p><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank">NASA JPL Horizons</a> · <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank">Радиусы JPL</a> · Текстуры <a href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>')
+$('about').onclick=()=>openPanel('О модели','<p>Потяните сцену для поворота, используйте колесо или два пальца для масштаба. Правая кнопка мыши сдвигает вид. Пробел ставит время на паузу.</p><p>Движок вычисляет взаимное притяжение 15 тел по закону Ньютона. Метод Верле, шаг до 30 минут. Начальные условия на 1 января 2026 года по шкале TDB. Доступны 2026–2030 годы.</p><p>В сравнении с JPL Horizons каждые 10 суток максимальные ошибки векторов положения и скорости меньше 0,45%. Для Луны отсчёт от Земли, для остальных тел от Солнца. Гиганты и Плутон представлены центрами масс их систем.</p><p>В обзоре размеры увеличены, у каждой орбиты свой масштаб. В настройках доступен единый физический масштаб. Орбиты — мгновенные кеплеровы эллипсы. Сферы WebGL вращаются вокруг оси и освещаются со стороны Солнца. Начальные долготы, ориентации осей и яркость условны. Звёзды взяты из каталога <a href="https://github.com/astronexus/HYG-Database">HYG 4.0</a> (CC BY-SA 4.0), координаты J2000. Для Луны использованы высоты <a href="https://svs.gsfc.nasa.gov/4720/">NASA LOLA</a>. Пояс астероидов и микрорельеф других каменных тел схематичны.</p><p><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank">NASA JPL Horizons</a> · <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank">Радиусы JPL</a> · Текстуры <a href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>')
 $('settings').onclick=$('layers').onclick=()=>{
  openPanel('Настройки сцены',Object.entries({real:'Физический масштаб 1:1',orbits:'Орбиты',labels:'Названия',belt:'Пояс астероидов',dwarfs:'Карликовые планеты'}).map(([k,v])=>'<label>'+v+'<input type="checkbox" id="'+k+'" '+(view[k]?'checked':'')+'></label>').join('')+'<p>В физическом масштабе радиусы и расстояния соразмерны. Чтобы рассмотреть планету, выберите её в атласе. Условный пояс доступен только в обзоре.</p><button class="cta">Готово</button>')
  $('belt').disabled=view.real
