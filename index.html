@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Орбита · Солнечная система</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<canvas id="sky"></canvas><canvas id="space" aria-label="Солнечная система в трёх измерениях"></canvas>
+<header><strong><svg viewBox="0 0 48 48"><defs><linearGradient id="lg" x2="1" y2="1"><stop stop-color="#dfdcff"/><stop offset="1" stop-color="#7750ff"/></linearGradient></defs><g transform="rotate(-32 24 24)"><circle cx="24" cy="24" r="15" fill="url(#lg)"/><path d="M9 19C-20 27 31 37 46 25Q49 21 39 19" fill="none" stroke="#090916" stroke-width="4"/><ellipse cx="24" cy="24" rx="24" ry="6" fill="none" stroke="#baacff" stroke-width="2"/></g></svg>Орбита</strong>
+<nav><button class="active" id="home">Симуляция</button><button id="atlas">Атлас</button><button id="about">О модели</button></nav>
+<section><button id="settings" title="Настройки"></button><button id="full" title="Полный экран"></button></section></header>
+<aside id="card"></aside>
+<div id="tools" class="glass"><button id="plus" title="Приблизить"></button><button id="minus" title="Отдалить"></button><hr><button id="reset" title="Общий вид"></button><button id="layers" title="Слои и масштаб"></button></div>
+<footer class="glass"><button id="calendar" title="Изменить дату"></button><i></i><button id="back" title="На сутки назад"></button><button id="play"></button><button id="forward" title="На сутки вперёд"></button><i></i><button id="speed" title="Скорость времени"></button><button id="restart" title="Вернуться к началу симуляции"></button></footer>
+<dialog id="modal"><button id="close" title="Закрыть"></button><article></article></dialog>
+<script type="module" src="app.mjs"></script></body></html>
+
