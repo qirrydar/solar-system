@@ -30,11 +30,34 @@ uniform float wind;
 uniform vec3 light;
 uniform highp int body;
 out vec4 color;
+float hash(vec3 p){
+ p=fract(p*.1031);p+=dot(p,p.yzx+33.33);
+ return fract((p.x+p.y)*p.z);
+}
+float noise3(vec3 p){
+ vec3 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ vec3 e=vec3(1.,0.,0.);
+ return mix(mix(mix(hash(a),hash(a+e.xyy),f.x),mix(hash(a+e.yxy),hash(a+e.xxy),f.x),f.y),
+            mix(mix(hash(a+e.yyx),hash(a+e.xyx),f.x),mix(hash(a+e.yxx),hash(a+1.),f.x),f.y),f.z);
+}
 void main(){
  vec4 sampleColor=texture(surface,tex);
  vec3 base=sampleColor.rgb;
  if(body==0){
-  color=vec4(base*vec3(1.95,1.36,.62)*(.88+.12*normalView.z),1.);
+  vec3 p=normalize(transpose(model)*world);
+  float phase=wind*36.;
+  float detail=1.-smoothstep(.006,.026,length(fwidth(p)));
+  float cell=noise3(p*31.+phase);
+  float grain=noise3(p*139.+cell*1.6+phase*2.);
+  float fine=noise3(p*286.+phase*3.);
+  float activity=base.g-.53;
+  float heat=.61+.37*activity+.14*(cell-.5)+detail*(.29*(grain-.5)+.19*(fine-.5));
+  float mu=clamp(normalize(normalView).z,0.,1.);
+  heat+=.31*(mu-.55);
+  vec3 plasma=mix(vec3(.94,.24,.028),vec3(1.,.72,.17),smoothstep(.04,.65,heat));
+  plasma=mix(plasma,vec3(1.,.985,.80),smoothstep(.46,1.01,heat));
+  float spots=smoothstep(.72,.86,noise3(p*14.))*(1.-smoothstep(.04,.23,base.g))*.74;
+  color=vec4(plasma*(1.-spots),1.);
   return;
  }
  if(body==15){
@@ -184,4 +207,3 @@ export async function makeMeshes(canvas){
  })
  return {render,thumbs}
 }
-

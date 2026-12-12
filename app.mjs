@@ -1,8 +1,8 @@
 import {System,epoch,limit,AU} from './gravity.mjs'
 import {bodies} from './catalog.mjs'
-import {setup} from './scene.mjs'
-import {makeSky} from './stars.mjs'
-import {makeMeshes} from './meshes.mjs'
+import {setup} from './scene.mjs?v=solar3'
+import {makeSky} from './stars.mjs?v=solar3'
+import {makeMeshes} from './meshes.mjs?v=solar3'
 const $=id=>document.getElementById(id)
 const paths={
  settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
@@ -26,7 +26,7 @@ const [drawSky,seed,meshes]=await Promise.all([makeSky($('sky')),fetch('./initia
 })])
 const system=new System(seed)
 const initial={yaw:.22,pitch:.49,roll:-.2,zoom:1,focus:0,x:0,y:0}
-const view={...initial,selected:3,hover:-1,real:false,labels:true,orbits:true,belt:true,dwarfs:false}
+const view={...initial,orbitCamera:!matchMedia('(prefers-reduced-motion: reduce)').matches,selected:3,hover:-1,real:false,labels:true,orbits:true,belt:true,dwarfs:false}
 const scene=setup(view,meshes,system,drawSky)
 const article=document.querySelector('article'),modal=$('modal'),card=$('card'),space=$('space')
 const {thumbs}=meshes
@@ -92,9 +92,9 @@ $('atlas').onclick=()=>{
  openPanel('Атлас объектов','<div class="grid">'+bodies.map(([name],i)=>'<button>'+thumbs[i]+name+'</button>').join('')+'</div>')
  article.querySelectorAll('button').forEach((el,i)=>el.onclick=()=>details(i))
 }
-$('about').onclick=()=>openPanel('О модели','<p>Потяните сцену для поворота, используйте колесо или два пальца для масштаба. Правая кнопка мыши сдвигает вид. Пробел ставит время на паузу.</p><p>Движок вычисляет взаимное притяжение 15 тел по закону Ньютона. Метод Верле, шаг до 30 минут. Начальные условия на 1 января 2026 года по шкале TDB. Доступны 2026–2030 годы.</p><p>В сравнении с JPL Horizons каждые 10 суток максимальные ошибки векторов положения и скорости меньше 0,45%. Для Луны отсчёт от Земли, для остальных тел от Солнца. Гиганты и Плутон представлены центрами масс их систем.</p><p>В обзоре размеры увеличены, у каждой орбиты свой масштаб. В настройках доступен единый физический масштаб. Орбиты — мгновенные кеплеровы эллипсы. Сферы WebGL вращаются вокруг оси и освещаются со стороны Солнца. Начальные долготы, ориентации осей и яркость условны. Звёзды взяты из каталога <a href="https://github.com/astronexus/HYG-Database">HYG 4.0</a> (CC BY-SA 4.0), координаты J2000. Для Луны использованы высоты <a href="https://svs.gsfc.nasa.gov/4720/">NASA LOLA</a>. Пояс астероидов и микрорельеф других каменных тел схематичны.</p><p><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank">NASA JPL Horizons</a> · <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank">Радиусы JPL</a> · Текстуры <a href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>')
+$('about').onclick=()=>openPanel('О модели','<p>Перетаскивание отключает автоматический облёт. Вернуть его можно в настройках. Потяните сцену для поворота, используйте колесо или два пальца для масштаба. Правая кнопка мыши сдвигает вид. Пробел ставит время на паузу.</p><p>Движок вычисляет взаимное притяжение 15 тел по закону Ньютона. Метод Верле, шаг до 30 минут. Начальные условия на 1 января 2026 года по шкале TDB. Доступны 2026–2030 годы.</p><p>В сравнении с JPL Horizons каждые 10 суток максимальные ошибки векторов положения и скорости меньше 0,45%. Для Луны отсчёт от Земли, для остальных тел от Солнца. Гиганты и Плутон представлены центрами масс их систем.</p><p>В обзоре размеры увеличены, у диска Солнца планеты уменьшаются, у каждой орбиты свой масштаб. В настройках доступен единый физический масштаб. Орбиты — мгновенные кеплеровы эллипсы. Сферы WebGL вращаются вокруг оси и освещаются со стороны Солнца. Начальные долготы, ориентации осей и яркость условны. Звёзды взяты из каталога <a href="https://github.com/astronexus/HYG-Database">HYG 4.0</a> (CC BY-SA 4.0), координаты J2000. Для Луны использованы высоты <a href="https://svs.gsfc.nasa.gov/4720/">NASA LOLA</a>. Пояс астероидов и микрорельеф других каменных тел схематичны.</p><p><a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank">NASA JPL Horizons</a> · <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank">Радиусы JPL</a> · Текстуры <a href="https://www.solarsystemscope.com/textures/" target="_blank">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>')
 $('settings').onclick=$('layers').onclick=()=>{
- openPanel('Настройки сцены',Object.entries({real:'Физический масштаб 1:1',orbits:'Орбиты',labels:'Названия',belt:'Пояс астероидов',dwarfs:'Карликовые планеты'}).map(([k,v])=>'<label>'+v+'<input type="checkbox" id="'+k+'" '+(view[k]?'checked':'')+'></label>').join('')+'<p>В физическом масштабе радиусы и расстояния соразмерны. Чтобы рассмотреть планету, выберите её в атласе. Условный пояс доступен только в обзоре.</p><button class="cta">Готово</button>')
+ openPanel('Настройки сцены',Object.entries({real:'Физический масштаб 1:1',orbitCamera:'Плавный облёт камеры',orbits:'Орбиты',labels:'Названия',belt:'Пояс астероидов',dwarfs:'Карликовые планеты'}).map(([k,v])=>'<label>'+v+'<input type="checkbox" id="'+k+'" '+(view[k]?'checked':'')+'></label>').join('')+'<p>В физическом масштабе радиусы и расстояния соразмерны. Чтобы рассмотреть планету, выберите её в атласе. Условный пояс доступен только в обзоре.</p><button class="cta">Готово</button>')
  $('belt').disabled=view.real
  article.querySelectorAll('input').forEach(el=>el.onchange=()=>{
   view[el.id]=el.checked
@@ -122,7 +122,7 @@ space.onpointermove=e=>{
  pointers.set(e.pointerId,e)
  const x=e.x-old.x,y=e.y-old.y
  if(dist){zoom(span()/dist);return}
- if(x||y)drag=true
+ if(x||y){drag=true;view.orbitCamera=false}
  if(e.buttons===2){view.x+=x;view.y+=y}
  else{view.yaw+=x*.006;view.pitch=Math.max(-1.57,Math.min(1.57,view.pitch+y*.006))}
 }
@@ -165,6 +165,8 @@ addEventListener('keydown',e=>{
 let lastDay=-1
 function frame(now){
  if(running&&!modal.open){
+  if(view.orbitCamera&&!pointers.size&&view.hover<0)
+   view.yaw+=Math.min(.1,Math.max(0,(now-previous)/1000))*.009
   system.advance(Math.min(limit-system.t,Math.max(0,Math.min(.1,(now-previous)/1000))*rate))
   if(system.t>=limit){seek(limit-1)}
  }

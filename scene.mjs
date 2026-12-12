@@ -1,6 +1,6 @@
 import {bodies} from './catalog.mjs'
 import {AU,mu} from './gravity.mjs'
-import {corona} from './art.mjs'
+import {corona} from './art.mjs?v=solar3'
 const {cos,sin,hypot,PI}=Math
 const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a]
 const unit=v=>v.map(x=>x/hypot(...v))
@@ -76,11 +76,23 @@ export function setup(view,meshes,system,drawSky){
   })
   drawSky(camera,w,h)
   ctx=overlay
+  const [sx,sy,sz]=points.find(p=>p[3]===0)
+  const sunRadius=sizes[0]*f**.65
   for(const [x,y,z,i] of points){
    if(!visible(i))continue
-   const r=real?bodies[i][2]*24/AU*f:sizes[i]*scale**.65*zoom**.65
+   let r=real?bodies[i][2]*24/AU*f:sizes[i]*scale**.65*zoom**.65
+   if(!real&&i&&i!==focus&&z>sz){
+    const t=Math.min(1,Math.max(0,(hypot(x-sx,y-sy)-sunRadius)/(r*1.55)))
+    const transit=Math.min(r,Math.max(1.4,sunRadius*bodies[i][2]/bodies[0][2]))
+    r=transit+(r-transit)*t*t*(3-2*t)
+   }
    if(x<-3*r-70||y<-3*r-40||x>w+3*r+70||y>h+3*r+40)continue
-   if(i===0)underlay.drawImage(glow,x-r*4.5,y-r*4.5,r*9,r*9)
+   if(i===0&&r>.1){
+    underlay.save();underlay.translate(x,y)
+    underlay.rotate(roll+yaw*.24+system.t*.13)
+    underlay.drawImage(glow,-r*4,-r*4,r*8,r*8)
+    underlay.restore()
+   }
    const rh=i===6?r*1.65:r
    if(r>.15){
     const light=i?unit([0,1,2].map(k=>system.b[0][k]-system.b[i][k])):[0,0,1]
